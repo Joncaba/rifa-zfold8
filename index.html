@@ -3,7 +3,15 @@
 <meta property="og:description" content="100 boletos de $300. Elige tu número y apártalo por WhatsApp.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet"></head><body>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<script>
+window.dataLayer = window.dataLayer || []; function gtag(){dataLayer.push(arguments);}
+(function(){ var org = false; try { org = !!localStorage.getItem('rifa_token'); } catch (e) {}
+  if (org || location.hash === '#admin' || location.protocol === 'file:') { window.gtag = function(){}; return; }
+  var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=G-4SMJWZ81LW'; document.head.appendChild(s);
+  gtag('js', new Date()); gtag('config', 'G-4SMJWZ81LW'); })();
+</script>
+</head><body>
 <style>
 /* VOICE occasion, a neighbourhood raffle that must feel trustworthy
    IDEA a printed raffle booklet (talonario): numbered stubs, perforations, a stamp for paid
@@ -291,6 +299,7 @@ $('#board').addEventListener('click', e => {
   const n = +t.dataset.n;
   if (owner) { openDlg(n); return; }
   if (S.boletos[n] && S.boletos[n].e) return;
+  if (!sel.has(n)) gtag('event', 'elegir_numero', {numero: pad(n)});
   sel.has(n) ? sel.delete(n) : sel.add(n);
   renderBoard();
 });
@@ -315,12 +324,14 @@ $('#resform').addEventListener('submit', async e => {
     return;
   }
   const ventana = S.whatsapp ? window.open('', '_blank') : null;
+  gtag('event', 'tocar_apartar', {boletos: nums.length});
   enviando = true; const btn = $('#resform .wa'); btn.disabled = true; btn.textContent = 'Apartando…';
   try {
     const r = await fetch(S.apiRifa, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({accion: 'apartar', numeros: nums, nombre: nom, telefono: tel})});
     const j = await r.json();
     if (j.boletos) S.boletos = j.boletos;
     if (j.ok) {
+      gtag('event', 'apartar', {boletos: nums.length, value: nums.length * 300, currency: 'MXN'});
       sel.clear(); renderAll();
       const vence = fechaHora(j.vence);
       $('#resmsg').hidden = false;
@@ -469,7 +480,7 @@ $('#pfile').addEventListener('change', async e => {
   try { const url = await upload(f); S.media[i].portada = url; renderAll(); save($('#mstatus')); }
   catch (err) { $('#mstatus').textContent = 'No se pudo subir: ' + (err.code || err.message); }
 });
-$('#gal').addEventListener('click', e => { const po = e.target.closest('[data-por]'); if (po && owner) { porIdx = +po.dataset.por; $('#pfile').click(); return; } const mv = e.target.closest('[data-mv]'); if (mv && owner) { const i = +mv.dataset.mv, j = i + (+mv.dataset.d); if (j >= 0 && j < S.media.length) { [S.media[i], S.media[j]] = [S.media[j], S.media[i]]; renderAll(); save($('#mstatus')); } return; } const d = e.target.closest('[data-del]'); if (d && owner) { S.media.splice(+d.dataset.del, 1); renderAll(); save($('#mstatus')); } });
+$('#gal').addEventListener('click', e => { const card = e.target.closest('a.card'); if (card && !owner) gtag('event', card.classList.contains('yt') ? 'ver_video' : 'ver_fotos', {link_url: card.href}); const po = e.target.closest('[data-por]'); if (po && owner) { porIdx = +po.dataset.por; $('#pfile').click(); return; } const mv = e.target.closest('[data-mv]'); if (mv && owner) { const i = +mv.dataset.mv, j = i + (+mv.dataset.d); if (j >= 0 && j < S.media.length) { [S.media[i], S.media[j]] = [S.media[j], S.media[i]]; renderAll(); save($('#mstatus')); } return; } const d = e.target.closest('[data-del]'); if (d && owner) { S.media.splice(+d.dataset.del, 1); renderAll(); save($('#mstatus')); } });
 
 renderAll();
 
