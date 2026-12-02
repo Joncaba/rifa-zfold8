@@ -20,7 +20,7 @@ h1{font-weight:900;font-size:clamp(38px,6vw,64px);line-height:1.02;letter-spacin
 h2{font-weight:800;font-size:clamp(26px,3.4vw,34px);line-height:1.08;letter-spacing:-.02em;margin:0 0 8px}
 p{margin:0 0 12px}
 .muted{color:var(--soft)}
-.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center}
 .stub{display:flex;flex-wrap:wrap;gap:0;border:2px solid var(--ink);border-radius:14px;margin:18px 0;max-width:520px}
 .stub>div{flex:1 1 140px;padding:14px 18px}
 .stub>div+div{border-left:2px dashed var(--ink)}
@@ -99,7 +99,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
 
 <section class="band"><div class="wrap hero">
   <div>
-    <h1>Rifa del Galaxy Z Fold 8 grafito, nuevo y sellado</h1>
+    <h1>Rifa del Galaxy Z Fold 8 grafito</h1>
     <p class="muted" style="font-size:18px;max-width:34em">Elige tu número, apártalo con tu nombre y paga en efectivo. Gana con la Lotería Nacional.</p>
     <div class="stub">
       <div><b>$300</b><span>por boleto, en efectivo</span></div>
@@ -108,7 +108,6 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
     <div class="meter" id="meter" aria-hidden="true"></div>
     <div class="legend" id="legend"></div>
   </div>
-  <div class="fig" id="phone" role="img" aria-label="Dibujo del Galaxy Z Fold 8 abierto y cerrado, color grafito"></div>
 </div></section>
 
 <section class="band" style="background:var(--panel)"><div class="wrap">
@@ -282,7 +281,7 @@ function drawPhone() {
     <text x="${ox+110*u}" y="${oy+150*u}" text-anchor="middle" font-family="Archivo" font-weight="600" font-size="${9*u}" fill="#9a9ca3">Galaxy Z Fold 8</text>
   </svg>`;
 }
-const roPhone = new ResizeObserver(drawPhone); roPhone.observe($('#phone'));
+
 
 function renderAll() { renderTop(); renderBoard(); renderGal(); renderSpecs(); if (owner) renderOwner(); }
 
