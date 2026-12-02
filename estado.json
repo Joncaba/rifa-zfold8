@@ -1,6 +1,6 @@
 {
  "whatsapp": "3311349852",
- "regla": "Gana el boleto cuyo número coincida con las 3 últimas cifras del premio mayor del primer sorteo de la Lotería Nacional después de vender los 111 boletos. Si esas cifras no están entre 001 y 111, se toma el segundo premio, y así hasta que salga un ganador.",
+ "regla": "Gana el boleto cuyo número coincida con las 2 últimas cifras del premio mayor del primer sorteo de la Lotería Nacional después de vender los 100 boletos.",
  "specs": [
   [
    "Color",
