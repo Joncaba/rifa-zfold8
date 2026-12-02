@@ -88,6 +88,13 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
 @media(prefers-reduced-motion:no-preference){.t{transition:background .15s,border-color .15s}}
 </style>
 
+<section class="band" id="login" hidden><div class="wrap adm" style="max-width:560px">
+  <h3>Entrar como organizador</h3>
+  <form id="lform"><label for="ltoken">Clave de GitHub (token)<input id="ltoken" type="password" autocomplete="off"></label>
+  <div class="row" style="margin-top:10px"><button class="btn" type="submit">Entrar</button><span class="note" id="lstatus"></span></div></form>
+  <p class="note">La clave se guarda solo en este dispositivo.</p>
+</div></section>
+
 <section class="band"><div class="wrap hero">
   <div>
     <h1>Rifa del Galaxy Z Fold 8 negro</h1>
@@ -173,14 +180,8 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
   <div class="adm" style="margin-top:16px"><h3>Compradores</h3><p class="note">Las fotos nuevas tardan un minuto en aparecer. <button class="btn alt" id="lout" type="button" style="min-height:36px;padding:4px 10px;font-size:14px">Salir del modo organizador</button></p><div style="overflow-x:auto"><table id="buyers"></table></div></div>
 </div></section>
 
-<section class="band" id="login" hidden><div class="wrap adm" style="max-width:560px">
-  <h3>Entrar como organizador</h3>
-  <form id="lform"><label for="ltoken">Clave de GitHub (token)<input id="ltoken" type="password" autocomplete="off"></label>
-  <div class="row" style="margin-top:10px"><button class="btn" type="submit">Entrar</button><span class="note" id="lstatus"></span></div></form>
-  <p class="note">La clave se guarda solo en este dispositivo.</p>
-</div></section>
 
-<footer class="band"><div class="wrap">Rifa organizada por Jonathan. Pago solo en efectivo y en persona.</div></footer>
+<footer class="band"><div class="wrap">Rifa organizada por Jonathan. Pago solo en efectivo y en persona. <a href="#admin" style="color:inherit">Organizador</a></div></footer>
 
 <dialog id="dlg">
   <form method="dialog" id="dform">
@@ -423,6 +424,12 @@ async function entrar() {
   if (!TOKEN) return false;
   try { const r = await fetch('https://api.github.com/repos/' + REPO, {headers: {Authorization: 'Bearer ' + TOKEN}}); const j = await r.json(); return !!(r.ok && j.permissions && j.permissions.push); } catch (e) { return false; }
 }
+async function pedirAdmin() {
+  if (owner) return;
+  if (await entrar()) { modoAdmin(); return; }
+  $('#login').hidden = false; window.scrollTo(0, 0); $('#ltoken').focus();
+}
+window.addEventListener('hashchange', () => { if (location.hash === '#admin') pedirAdmin(); });
 function modoAdmin() {
   owner = true; document.body.classList.add('owner'); sel.clear(); $('#login').hidden = true;
   $('#boardhint').textContent = 'Modo organizador: toca un boleto para apartarlo, marcarlo pagado o liberarlo.';
@@ -436,7 +443,7 @@ $('#lform').addEventListener('submit', async e => {
 $('#lout').addEventListener('click', () => { try { localStorage.removeItem('rifa_token'); } catch (e) {} location.hash = ''; location.reload(); });
 (async () => {
   await cargar();
-  if (location.hash === '#admin') { if (await entrar()) modoAdmin(); else $('#login').hidden = false; }
+  if (location.hash === '#admin') pedirAdmin();
   else if (TOKEN && await entrar()) modoAdmin();
 })();
 }
