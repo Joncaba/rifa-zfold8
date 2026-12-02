@@ -37,6 +37,14 @@ function libro() {
   return nuevo;
 }
 
+/** La pestaña de boletos; si no existe todavía, la crea. */
+function hojaBoletos() {
+  const sh = libro().getSheetByName(HOJA);
+  if (sh) return sh;
+  configurar();
+  return libro().getSheetByName(HOJA);
+}
+
 function configurar() {
   const ss = libro();
   ss.setSpreadsheetTimeZone('America/Mexico_City');
@@ -111,7 +119,7 @@ function guardarHistorial(f, motivo) {
 }
 
 function liberarVencidos() {
-  const sh = libro().getSheetByName(HOJA);
+  const sh = hojaBoletos();
   const datos = sh.getRange(2, 1, TOTAL, 7).getValues(), ahora = Date.now();
   datos.forEach((f, i) => {
     const vence = f[COL.vence - 1];
@@ -129,7 +137,7 @@ function corto(n) {
 }
 
 function estadoPublico() {
-  const datos = libro().getSheetByName(HOJA).getRange(2, 1, TOTAL, 6).getValues();
+  const datos = hojaBoletos().getRange(2, 1, TOTAL, 6).getValues();
   const boletos = {};
   datos.forEach(f => {
     const e = f[COL.estado - 1];
@@ -164,7 +172,7 @@ function doPost(e) {
   if (!lock.tryLock(15000)) return json({ok: false, error: 'ocupado'});
   try {
     liberarVencidos();
-    const sh = libro().getSheetByName(HOJA);
+    const sh = hojaBoletos();
     const estados = sh.getRange(2, COL.estado, TOTAL, 1).getValues();
     const ocupados = nums.filter(n => estados[n][0] !== 'libre');
     if (ocupados.length) return json({ok: false, error: 'ocupados', ocupados, boletos: estadoPublico()});
