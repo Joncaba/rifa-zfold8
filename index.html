@@ -195,7 +195,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
     <p class="note" style="margin:12px 0 6px">Estado</p>
     <div class="seg" id="dseg"><button type="button" class="btn alt" data-e="">Libre</button><button type="button" class="btn alt" data-e="ap">Apartado</button><button type="button" class="btn alt" data-e="pa">Pagado</button></div>
     <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn alt" value="cancel">Cancelar</button><button class="btn" id="dok" value="ok">Guardar</button></div>
-    <p class="note">Al guardar como Pagado con su teléfono escrito, se abre WhatsApp con la confirmación de pago lista; solo toca Enviar. El teléfono nunca aparece en la página pública.</p>
+    <p class="note">Al guardar como Apartado o Pagado con su teléfono escrito, se abre WhatsApp con el aviso de 24 horas o la confirmación de pago lista; solo toca Enviar. El teléfono nunca aparece en la página pública.</p>
     <p class="note" id="dstatus"></p>
   </form>
 </dialog>
@@ -327,7 +327,7 @@ $('#resform').addEventListener('submit', async e => {
       $('#resmsg').hidden = false;
       $('#resmsgtitle').textContent = list.length === 1 ? `¡Listo! El boleto ${list[0]} es tuyo por 24 horas` : `¡Listo! Los boletos ${list.join(', ')} son tuyos por 24 horas`;
       $('#resmsgtext').textContent = `Paga ${total} en efectivo al organizador antes del ${vence}${vence.endsWith('.') ? '' : '.'} Si no se paga a tiempo, ${list.length === 1 ? 'el boleto se libera' : 'los boletos se liberan'} y alguien más los puede apartar.`;
-      const u = waOrganizador(`Hola, aparté ${list.length === 1 ? 'el boleto' : 'los boletos'} ${list.join(', ')} de la rifa del Galaxy Z Fold 8 a nombre de ${nom}. ¿Dónde te entrego los ${total}?`);
+      const u = waOrganizador(`Hola, aparté ${list.length === 1 ? 'el boleto' : 'los boletos'} ${list.join(', ')} de la rifa del Galaxy Z Fold 8 a nombre de ${nom}. La página me dice que tengo 24 horas para pagar, hasta el ${vence}. ¿Dónde te entrego los ${total} en efectivo?`);
       $('#resmsgnote').innerHTML = u ? `<a class="btn wa" href="${esc(u)}" target="_blank" rel="noopener">Avisar al organizador por WhatsApp</a>` : '';
       if (u) { if (ventana) ventana.location.href = u; else location.href = u; }
       $('#resmsg').scrollIntoView({behavior: 'smooth', block: 'center'});
@@ -401,6 +401,9 @@ $('#dlg').addEventListener('close', async () => {
   if ($('#dlg').returnValue !== 'ok') return;
   const n = cur, nombre = $('#dnombre').value.trim(), tel = $('#dtel').value.trim();
   const prevE = (S.boletos[n] || {}).e || '';
+  if (S.apiRifa && curE === 'ap' && prevE !== 'ap' && waDigits(tel)) {
+    const a = document.createElement('a'); a.href = waApartado(n, nombre, tel); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+  }
   if (curE === 'pa' && prevE !== 'pa' && waDigits(tel)) {
     const a = document.createElement('a'); a.href = waPagado(n, nombre, tel); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
   }
@@ -418,6 +421,12 @@ async function adminApi(body, okMsg) {
   } catch (e) { toast('No se pudo conectar con la hoja. Inténtalo de nuevo.', true); }
 }
 function waDigits(t) { let d = String(t || '').replace(/\D/g, ''); if (d.length === 10) d = '52' + d; return d.length >= 11 ? d : ''; }
+function waApartado(n, nombre, tel) {
+  const nom = String(nombre || '').trim().split(/\s+/)[0];
+  const vence = new Date(Date.now() + 24 * 3600e3).toLocaleString('es-MX', {weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit'});
+  const txt = `Hola${nom ? ' ' + nom : ''}, ya quedó apartado tu boleto ${pad(n)} de la rifa del Galaxy Z Fold 8. Tienes 24 horas para pagar los $300 en efectivo, hasta el ${vence}. Si no se paga a tiempo, el boleto se libera. https://joncaba.github.io/rifa-zfold8/`;
+  return `https://wa.me/${waDigits(tel)}?text=${encodeURIComponent(txt)}`;
+}
 function waPagado(n, nombre, tel) {
   const nom = String(nombre || '').trim().split(/\s+/)[0];
   const txt = `Hola${nom ? ' ' + nom : ''}, recibí tu pago de $300 del boleto ${pad(n)} de la rifa del Galaxy Z Fold 8. Tu boleto ya aparece como pagado en la página: https://joncaba.github.io/rifa-zfold8/\n¡Gracias y mucha suerte!`;
