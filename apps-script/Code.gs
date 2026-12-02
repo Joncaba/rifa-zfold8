@@ -2,9 +2,11 @@
  * Rifa Galaxy Z Fold 8 — base de datos en Google Sheets.
  *
  * Instalación (una sola vez):
- * 1. Crea una hoja de cálculo nueva en Google Sheets.
- * 2. Menú Extensiones > Apps Script. Borra lo que haya y pega este archivo completo. Guarda.
+ * 1. Desde un navegador (no la app de Sheets) abre https://script.google.com y crea un "Proyecto nuevo".
+ *    (También funciona desde una hoja: Extensiones > Apps Script.)
+ * 2. Borra lo que haya, pega este archivo completo y guarda.
  * 3. Arriba elige la función "configurar" y toca Ejecutar. Acepta los permisos.
+ *    Se crea la hoja "Rifa Galaxy Z Fold 8 - Boletos" en tu Google Drive.
  * 4. Implementar > Nueva implementación > tipo "Aplicación web".
  *    Ejecutar como: Yo. Quién tiene acceso: Cualquier usuario. Implementar.
  * 5. Copia la URL de la aplicación web (termina en /exec) y pásasela a Claude.
@@ -19,8 +21,19 @@ const PRECIO = 300;
 const PAGINA = 'https://joncaba.github.io/rifa-zfold8/';
 const COL = {num: 1, estado: 2, nombre: 3, tel: 4, apartado: 5, vence: 6, pagado: 7, wa: 8};
 
+function libro() {
+  const activo = SpreadsheetApp.getActive();
+  if (activo) return activo;
+  const props = PropertiesService.getScriptProperties();
+  const id = props.getProperty('HOJA_ID');
+  if (id) return SpreadsheetApp.openById(id);
+  const nuevo = SpreadsheetApp.create('Rifa Galaxy Z Fold 8 - Boletos');
+  props.setProperty('HOJA_ID', nuevo.getId());
+  return nuevo;
+}
+
 function configurar() {
-  const ss = SpreadsheetApp.getActive();
+  const ss = libro();
   ss.setSpreadsheetTimeZone('America/Mexico_City');
   const sh = ss.getSheetByName(HOJA) || ss.insertSheet(HOJA, 0);
   sh.clear();
@@ -51,7 +64,11 @@ function configurar() {
   sh.setColumnWidths(1, 8, 130);
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('liberarVencidos').timeBased().everyHours(1).create();
+  if (!SpreadsheetApp.getActive()) ScriptApp.newTrigger('alEditar').forSpreadsheet(ss).onEdit().create();
+  Logger.log('Hoja de boletos: ' + ss.getUrl());
 }
+
+function alEditar(e) { onEdit(e); }
 
 /** Cuando cambias el Estado a mano en la hoja, llena o limpia las fechas. */
 function onEdit(e) {
@@ -65,7 +82,7 @@ function onEdit(e) {
 }
 
 function liberarVencidos() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(HOJA);
+  const sh = libro().getSheetByName(HOJA);
   const datos = sh.getRange(2, 1, TOTAL, 7).getValues(), ahora = Date.now();
   datos.forEach((f, i) => {
     const vence = f[COL.vence - 1];
@@ -82,7 +99,7 @@ function corto(n) {
 }
 
 function estadoPublico() {
-  const datos = SpreadsheetApp.getActive().getSheetByName(HOJA).getRange(2, 1, TOTAL, 6).getValues();
+  const datos = libro().getSheetByName(HOJA).getRange(2, 1, TOTAL, 6).getValues();
   const boletos = {};
   datos.forEach(f => {
     const e = f[COL.estado - 1];
@@ -117,7 +134,7 @@ function doPost(e) {
   if (!lock.tryLock(15000)) return json({ok: false, error: 'ocupado'});
   try {
     liberarVencidos();
-    const sh = SpreadsheetApp.getActive().getSheetByName(HOJA);
+    const sh = libro().getSheetByName(HOJA);
     const estados = sh.getRange(2, COL.estado, TOTAL, 1).getValues();
     const ocupados = nums.filter(n => estados[n][0] !== 'libre');
     if (ocupados.length) return json({ok: false, error: 'ocupados', ocupados, boletos: estadoPublico()});
