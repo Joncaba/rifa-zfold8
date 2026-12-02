@@ -12,6 +12,11 @@
  * 5. Copia la URL de la aplicación web (termina en /exec) y pásasela a Claude.
  *
  * Para marcar un boleto como pagado o liberarlo, cambia la columna "Estado" en la hoja.
+ * Los apartados que vencen sin pago (o que liberas a mano) quedan guardados en la pestaña "Historial".
+ *
+ * Para actualizar el script después: pega el código nuevo, guarda, ejecuta "agregarHistorial" una vez,
+ * y luego Implementar > Administrar implementaciones > lápiz > Versión: "Nueva versión" > Implementar.
+ * Así la dirección /exec sigue siendo la misma.
  */
 
 const HOJA = 'Boletos';
@@ -62,6 +67,7 @@ function configurar() {
   ]);
   sh.setFrozenRows(1);
   sh.setColumnWidths(1, 8, 130);
+  hojaHistorial();
   ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('liberarVencidos').timeBased().everyHours(1).create();
   if (!SpreadsheetApp.getActive()) ScriptApp.newTrigger('alEditar').forSpreadsheet(ss).onEdit().create();
@@ -78,7 +84,30 @@ function onEdit(e) {
   if (v === 'pagado') sh.getRange(fila, COL.pagado).setValue(ahora);
   else if (v === 'apartado') {
     sh.getRange(fila, COL.apartado, 1, 3).setValues([[ahora, new Date(ahora.getTime() + HORAS * 3600e3), '']]);
-  } else if (v === 'libre') sh.getRange(fila, COL.nombre, 1, 5).clearContent();
+  } else if (v === 'libre') {
+    const f = sh.getRange(fila, 1, 1, 7).getValues()[0];
+    if (f[COL.nombre - 1] || f[COL.tel - 1]) guardarHistorial(f, 'Liberado a mano (antes: ' + (e.oldValue || '') + ')');
+    sh.getRange(fila, COL.nombre, 1, 5).clearContent();
+  }
+}
+
+function hojaHistorial() {
+  const ss = libro();
+  let h = ss.getSheetByName('Historial');
+  if (!h) {
+    h = ss.insertSheet('Historial');
+    h.getRange(1, 1, 1, 7).setValues([['Número', 'Nombre', 'Teléfono', 'Apartado el', 'Venció el', 'Motivo', 'Registrado el']])
+      .setFontWeight('bold').setBackground('#16171a').setFontColor('#ffffff');
+    h.setFrozenRows(1);
+    h.getRange('A:A').setNumberFormat('@'); h.getRange('C:C').setNumberFormat('@');
+    h.getRange('D:E').setNumberFormat('dd/mm/yyyy hh:mm'); h.getRange('G:G').setNumberFormat('dd/mm/yyyy hh:mm');
+    h.setColumnWidths(1, 7, 140);
+  }
+  return h;
+}
+
+function guardarHistorial(f, motivo) {
+  hojaHistorial().appendRow([String(f[COL.num - 1]), f[COL.nombre - 1], String(f[COL.tel - 1]), f[COL.apartado - 1], f[COL.vence - 1], motivo, new Date()]);
 }
 
 function liberarVencidos() {
@@ -87,6 +116,7 @@ function liberarVencidos() {
   datos.forEach((f, i) => {
     const vence = f[COL.vence - 1];
     if (f[COL.estado - 1] === 'apartado' && vence instanceof Date && vence.getTime() < ahora) {
+      guardarHistorial(f, 'Venció sin pago');
       sh.getRange(i + 2, COL.estado).setValue('libre');
       sh.getRange(i + 2, COL.nombre, 1, 5).clearContent();
     }
@@ -145,3 +175,6 @@ function doPost(e) {
     lock.releaseLock();
   }
 }
+
+/** Ejecútala una vez si ya tenías el script instalado antes del historial. */
+function agregarHistorial() { hojaHistorial(); }
