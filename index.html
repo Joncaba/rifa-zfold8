@@ -112,7 +112,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
 </div></section>
 
 <section class="band" style="background:var(--panel)"><div class="wrap">
-  <h2>El teléfono</h2>
+  <h2>Nuevo Galaxy Z Fold 8</h2>
   <p class="muted">Fotos y videos del equipo que se rifa.</p>
   <div class="galnav"><button class="btn alt" id="gprev" aria-label="Anterior">&larr;</button><button class="btn alt" id="gnext" aria-label="Siguiente">&rarr;</button></div>
   <div class="gal" id="gal" tabindex="0"></div>
@@ -242,7 +242,7 @@ function renderBoard() {
 
 function renderGal() {
   const g = $('#gal');
-  if (!S.media.length) { g.innerHTML = `<div class="empty"><b>Pronto subiremos fotos y videos del teléfono.</b><br>Mientras tanto puedes ver las especificaciones abajo.</div>`; return; }
+  if (!S.media.length) { g.innerHTML = `<div class="empty"><b>Pronto subiremos fotos y videos del nuevo Galaxy Z Fold 8.</b><br>Mientras tanto puedes ver las especificaciones abajo.</div>`; return; }
   g.innerHTML = S.media.map((m, i) => {
     const u = safeUrl(m.url); if (!u) return '';
     const del = owner ? `<div class="tools"><button class="btn alt" data-mv="${i}" data-d="-1" aria-label="Mover a la izquierda" ${i === 0 ? 'disabled' : ''}>&larr;</button><button class="btn alt" data-mv="${i}" data-d="1" aria-label="Mover a la derecha" ${i === S.media.length - 1 ? 'disabled' : ''}>&rarr;</button>${m.tipo === 'youtube' || m.tipo === 'enlace' ? `<button class="btn alt" data-por="${i}">Portada</button>` : ''}<button class="btn alt" data-del="${i}">Quitar</button></div>` : '';
