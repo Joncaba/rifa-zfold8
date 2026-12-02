@@ -315,6 +315,7 @@ $('#resform').addEventListener('submit', async e => {
     $('#resmsg').scrollIntoView({behavior: 'smooth', block: 'center'});
     return;
   }
+  const ventana = S.whatsapp ? window.open('', '_blank') : null;
   enviando = true; const btn = $('#resform .wa'); btn.disabled = true; btn.textContent = 'Apartando…';
   try {
     const r = await fetch(S.apiRifa, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({accion: 'apartar', numeros: nums, nombre: nom, telefono: tel})});
@@ -328,12 +329,15 @@ $('#resform').addEventListener('submit', async e => {
       $('#resmsgtext').textContent = `Paga ${total} en efectivo al organizador antes del ${vence}${vence.endsWith('.') ? '' : '.'} Si no se paga a tiempo, ${list.length === 1 ? 'el boleto se libera' : 'los boletos se liberan'} y alguien más los puede apartar.`;
       const u = waOrganizador(`Hola, aparté ${list.length === 1 ? 'el boleto' : 'los boletos'} ${list.join(', ')} de la rifa del Galaxy Z Fold 8 a nombre de ${nom}. ¿Dónde te entrego los ${total}?`);
       $('#resmsgnote').innerHTML = u ? `<a class="btn wa" href="${esc(u)}" target="_blank" rel="noopener">Avisar al organizador por WhatsApp</a>` : '';
+      if (u) { if (ventana) ventana.location.href = u; else location.href = u; }
       $('#resmsg').scrollIntoView({behavior: 'smooth', block: 'center'});
-    } else if (j.error === 'ocupados') {
+    } else { if (ventana) ventana.close(); }
+    if (j.ok) {} else if (j.error === 'ocupados') {
       j.ocupados.forEach(n => sel.delete(n)); renderAll();
       toast(`Alguien acaba de apartar ${j.ocupados.map(pad).join(', ')}. Elige otro número.`, true);
     } else toast('No se pudo apartar. Revisa tu nombre y teléfono e inténtalo de nuevo.', true);
   } catch (err) {
+    if (ventana) ventana.close();
     toast('No se pudo conectar. Revisa tu internet e inténtalo de nuevo.', true);
   }
   enviando = false; btn.disabled = false; btn.textContent = 'Apartar ahora';
