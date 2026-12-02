@@ -1,8 +1,9 @@
-<!doctype html><html lang="es"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<!--RIFA-START--><title>Rifa Galaxy Z Fold 8</title>
+<!doctype html><html lang="es"><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><title>Rifa Galaxy Z Fold 8</title>
+<meta property="og:title" content="Rifa del Galaxy Z Fold 8 negro">
+<meta property="og:description" content="111 boletos de $300. Elige tu número y apártalo por WhatsApp.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet"></head><body>
 <style>
 /* VOICE occasion, a neighbourhood raffle that must feel trustworthy
    IDEA a printed raffle booklet (talonario): numbered stubs, perforations, a stamp for paid
@@ -152,7 +153,7 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
 
 <section class="band owner-only" style="background:var(--panel)"><div class="wrap">
   <h2>Panel del organizador</h2>
-  <p class="note">Solo tú ves esta sección. Toca cualquier boleto del tablero para apartarlo, marcarlo pagado o liberarlo. Cada cambio se publica para todos.</p>
+  <p class="note">Solo tú ves esta sección. Toca cualquier boleto del tablero para apartarlo, marcarlo pagado o liberarlo. Cada cambio se guarda al instante para todos.</p>
   <div class="two">
     <div class="adm">
       <h3>Fotos y videos</h3>
@@ -170,7 +171,14 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
       <div class="row" style="margin-top:10px"><button class="btn" id="csave">Guardar datos</button><span class="note" id="cstatus"></span></div>
     </div>
   </div>
-  <div class="adm" style="margin-top:16px"><h3>Compradores</h3><div style="overflow-x:auto"><table id="buyers"></table></div></div>
+  <div class="adm" style="margin-top:16px"><h3>Compradores</h3><p class="note">Las fotos nuevas tardan un minuto en aparecer. <button class="btn alt" id="lout" type="button" style="min-height:36px;padding:4px 10px;font-size:14px">Salir del modo organizador</button></p><div style="overflow-x:auto"><table id="buyers"></table></div></div>
+</div></section>
+
+<section class="band" id="login" hidden><div class="wrap adm" style="max-width:560px">
+  <h3>Entrar como organizador</h3>
+  <form id="lform"><label for="ltoken">Clave de GitHub (token)<input id="ltoken" type="password" autocomplete="off"></label>
+  <div class="row" style="margin-top:10px"><button class="btn" type="submit">Entrar</button><span class="note" id="lstatus"></span></div></form>
+  <p class="note">La clave se guarda solo en este dispositivo.</p>
 </div></section>
 
 <footer class="band"><div class="wrap">Rifa organizada por Jonathan. Pago solo en efectivo y en persona.</div></footer>
@@ -192,8 +200,6 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
 
 <script>
 {
-const BODY0 = document.body.innerHTML;
-const HEAD = '<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>__RESET__</style></head><body>';
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(3, '0');
@@ -202,7 +208,7 @@ const ytId = u => { const m = String(u).match(/(?:shorts\/|youtu\.be\/|[?&]v=)([
 let S; try { S = JSON.parse($('#estado').textContent); } catch (e) { S = {specs:[],media:[],boletos:{}}; }
 S.boletos = S.boletos || {}; S.media = S.media || []; S.specs = S.specs || [];
 const sel = new Set();
-let owner = false, art = null, db = null, assets = null, priv = {};
+let owner = false, priv = {};
 const corto = n => { const p = String(n || '').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[1][0].toUpperCase() + '.' : (p[0] || ''); };
 
 function counts() { let ap = 0, pa = 0; for (const k in S.boletos) { if (S.boletos[k].e === 'ap') ap++; else if (S.boletos[k].e === 'pa') pa++; } return {ap, pa, li: 111 - ap - pa}; }
@@ -312,16 +318,34 @@ $('#gnext').addEventListener('click', () => gstep(1));
 $('#gal').addEventListener('keydown', e => { if (e.key === 'ArrowLeft') gstep(-1); if (e.key === 'ArrowRight') gstep(1); });
 
 /* Organizador */
-function docHtml() {
-  const json = JSON.stringify(S).replace(/</g, '\\u003c');
-  let src = BODY0.slice(Math.max(0, BODY0.indexOf('<!--RIFA-START-->')));
-  src = src.slice(0, src.lastIndexOf('<\/script>') + 9);
-  const body = src.replace(/(<script type="application\/json" id="estado">)[\s\S]*?(<\/script>)/, (m, a, b) => a + json + b);
-  return HEAD.replace('__RESET__', () => RESET) + body + '\n</body></html>';
+const REPO = 'Joncaba/rifa-zfold8', API = 'https://api.github.com/repos/' + REPO + '/contents/';
+let TOKEN = ''; try { TOKEN = localStorage.getItem('rifa_token') || ''; } catch (e) {}
+const b64 = str => btoa(unescape(encodeURIComponent(str)));
+async function gh(path, opts = {}) {
+  const r = await fetch(API + path, {...opts, cache: 'no-store', headers: {Authorization: 'Bearer ' + TOKEN, Accept: 'application/vnd.github+json'}});
+  if (!r.ok) { let m = r.statusText; try { m = (await r.json()).message || m; } catch (e) {} throw {code: r.status, message: m}; }
+  return r.json();
 }
+let estadoSha = null;
 async function save(statusEl) {
-  try { await art.publish(docHtml()); if (statusEl) statusEl.textContent = 'Guardado.'; }
-  catch (e) { if (statusEl) statusEl.textContent = e && e.code === 'conflict' ? 'Otra pestaña guardó al mismo tiempo; vuelve a intentarlo.' : 'No se pudo guardar: ' + (e && (e.code || e.message)); }
+  if (statusEl) statusEl.textContent = 'Guardando…';
+  try {
+    if (!estadoSha) estadoSha = (await gh('estado.json?ref=main')).sha;
+    const r = await gh('estado.json', {method: 'PUT', body: JSON.stringify({message: 'Actualizar rifa', content: b64(JSON.stringify(S, null, 1)), sha: estadoSha, branch: 'main'})});
+    estadoSha = r.content.sha;
+    if (statusEl) statusEl.textContent = 'Guardado. Ya lo ven todos.';
+  } catch (e) {
+    estadoSha = null;
+    if (statusEl) statusEl.textContent = e.code === 409 ? 'Se guardó otro cambio al mismo tiempo. Recarga la página y vuelve a intentarlo.' : 'No se pudo guardar: ' + (e.message || e.code);
+  }
+}
+async function upload(f) {
+  const u8 = new Uint8Array(await f.arrayBuffer()); let bin = '';
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  const ext = ((f.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg').slice(0, 5);
+  const name = 'media/' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) + '.' + ext;
+  await gh(name, {method: 'PUT', body: JSON.stringify({message: 'Subir ' + name, content: btoa(bin), branch: 'main'})});
+  return name;
 }
 let cur = 0, curE = '';
 function openDlg(n) {
@@ -348,7 +372,7 @@ $('#dlg').addEventListener('close', async () => {
 function waDigits(t) { let d = String(t || '').replace(/\D/g, ''); if (d.length === 10) d = '52' + d; return d.length >= 11 ? d : ''; }
 function waPagado(n, nombre, tel) {
   const nom = String(nombre || '').trim().split(/\s+/)[0];
-  const txt = `Hola${nom ? ' ' + nom : ''}, recibí tu pago de $300 del boleto ${pad(n)} de la rifa del Galaxy Z Fold 8. Tu boleto ya aparece como pagado en la página: https://claude.ai/artifact/M7kh9Z5qogQnByNDHxfLev\n¡Gracias y mucha suerte!`;
+  const txt = `Hola${nom ? ' ' + nom : ''}, recibí tu pago de $300 del boleto ${pad(n)} de la rifa del Galaxy Z Fold 8. Tu boleto ya aparece como pagado en la página: https://joncaba.github.io/rifa-zfold8/\n¡Gracias y mucha suerte!`;
   return `https://wa.me/${waDigits(tel)}?text=${encodeURIComponent(txt)}`;
 }
 function renderOwner() {
@@ -375,34 +399,46 @@ $('#madd').addEventListener('click', () => {
 });
 $('#mfile').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
-  if (!assets) { $('#mstatus').textContent = 'La subida de archivos no está disponible aquí.'; return; }
-  $('#mstatus').textContent = 'Subiendo ' + f.name + '…';
-  try { const r = await assets.upload(f); S.media.push({tipo: /^video/.test(f.type) ? 'video' : 'foto', url: '/_blob/' + r.id}); renderAll(); save($('#mstatus')); }
+    $('#mstatus').textContent = 'Subiendo ' + f.name + '…';
+  try { const url = await upload(f); S.media.push({tipo: /^video/.test(f.type) ? 'video' : 'foto', url}); renderAll(); save($('#mstatus')); }
   catch (err) { $('#mstatus').textContent = 'No se pudo subir: ' + (err.code || err.message); }
   e.target.value = '';
 });
 let porIdx = -1;
 $('#pfile').addEventListener('change', async e => {
   const f = e.target.files[0]; const i = porIdx; e.target.value = ''; if (!f || i < 0 || !S.media[i]) return;
-  if (!assets) { $('#mstatus').textContent = 'La subida de archivos no está disponible aquí.'; return; }
-  $('#mstatus').textContent = 'Subiendo portada…';
-  try { const r = await assets.upload(f); S.media[i].portada = '/_blob/' + r.id; renderAll(); save($('#mstatus')); }
+    $('#mstatus').textContent = 'Subiendo portada…';
+  try { const url = await upload(f); S.media[i].portada = url; renderAll(); save($('#mstatus')); }
   catch (err) { $('#mstatus').textContent = 'No se pudo subir: ' + (err.code || err.message); }
 });
 $('#gal').addEventListener('click', e => { const po = e.target.closest('[data-por]'); if (po && owner) { porIdx = +po.dataset.por; $('#pfile').click(); return; } const mv = e.target.closest('[data-mv]'); if (mv && owner) { const i = +mv.dataset.mv, j = i + (+mv.dataset.d); if (j >= 0 && j < S.media.length) { [S.media[i], S.media[j]] = [S.media[j], S.media[i]]; renderAll(); save($('#mstatus')); } return; } const d = e.target.closest('[data-del]'); if (d && owner) { S.media.splice(+d.dataset.del, 1); renderAll(); save($('#mstatus')); } });
 
-const RESET = ':root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}';
 renderAll();
 
-(async () => {
-  if (!window.claude || !claude.use) return;
-  const user = await claude.use('user');
-  if (!(user && await user.isOwner())) return;
-  art = await claude.use('artifact'); if (!art) return;
-  owner = true; document.body.classList.add('owner'); sel.clear();
+const norm = x => { x = x || {}; x.boletos = x.boletos || {}; x.media = x.media || []; x.specs = x.specs || []; return x; };
+async function cargar() {
+  try { const r = await fetch(API + 'estado.json?ref=main', {cache: 'no-store', headers: {Accept: 'application/vnd.github.raw+json'}}); if (r.ok) { S = norm(await r.json()); renderAll(); return; } } catch (e) {}
+  try { const r = await fetch('estado.json?t=' + Date.now(), {cache: 'no-store'}); if (r.ok) { S = norm(await r.json()); renderAll(); } } catch (e) {}
+}
+async function entrar() {
+  if (!TOKEN) return false;
+  try { const r = await fetch('https://api.github.com/repos/' + REPO, {headers: {Authorization: 'Bearer ' + TOKEN}}); const j = await r.json(); return !!(r.ok && j.permissions && j.permissions.push); } catch (e) { return false; }
+}
+function modoAdmin() {
+  owner = true; document.body.classList.add('owner'); sel.clear(); $('#login').hidden = true;
   $('#boardhint').textContent = 'Modo organizador: toca un boleto para apartarlo, marcarlo pagado o liberarlo.';
   fillCfg(); renderAll();
-  assets = await claude.use('assets');
+}
+$('#lform').addEventListener('submit', async e => {
+  e.preventDefault(); TOKEN = $('#ltoken').value.trim(); $('#lstatus').textContent = 'Revisando…';
+  if (await entrar()) { try { localStorage.setItem('rifa_token', TOKEN); } catch (err) {} modoAdmin(); }
+  else { TOKEN = ''; $('#lstatus').textContent = 'Esa clave no funciona. Revisa que tenga permiso de escritura en el repositorio rifa-zfold8.'; }
+});
+$('#lout').addEventListener('click', () => { try { localStorage.removeItem('rifa_token'); } catch (e) {} location.hash = ''; location.reload(); });
+(async () => {
+  await cargar();
+  if (location.hash === '#admin') { if (await entrar()) modoAdmin(); else $('#login').hidden = false; }
+  else if (TOKEN && await entrar()) modoAdmin();
 })();
 }
 </script>
