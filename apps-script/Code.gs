@@ -14,7 +14,8 @@
  * Para marcar un boleto como pagado o liberarlo, cambia la columna "Estado" en la hoja.
  * Los apartados que vencen sin pago (o que liberas a mano) quedan guardados en la pestaña "Historial".
  *
- * Para actualizar el script después: pega el código nuevo, guarda, ejecuta "agregarHistorial" una vez,
+ * Para actualizar el script después: pega el código nuevo, guarda, ejecuta "agregarHistorial" una vez
+ * (acepta los permisos nuevos si los pide),
  * y luego Implementar > Administrar implementaciones > lápiz > Versión: "Nueva versión" > Implementar.
  * Así la dirección /exec sigue siendo la misma.
  */
@@ -163,6 +164,7 @@ function doGet() {
 function doPost(e) {
   let p;
   try { p = JSON.parse(e.postData.contents); } catch (err) { return json({ok: false, error: 'datos'}); }
+  if (p.accion === 'admin_lista' || p.accion === 'admin_cambiar') return admin(p);
   if (p.accion !== 'apartar') return json({ok: false, error: 'accion'});
   const nombre = String(p.nombre || '').trim().slice(0, 60);
   const tel = String(p.telefono || '').replace(/\D/g, '').slice(-13);
@@ -179,6 +181,62 @@ function doPost(e) {
     const ahora = new Date(), vence = new Date(ahora.getTime() + HORAS * 3600e3);
     nums.forEach(n => sh.getRange(n + 2, COL.estado, 1, 6).setValues([['apartado', nombre, tel, ahora, vence, '']]));
     return json({ok: true, vence: vence.toISOString(), boletos: estadoPublico()});
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** El organizador se identifica con la misma clave de GitHub que usa en la página (#admin). */
+const REPO = 'Joncaba/rifa-zfold8';
+function esOrganizador(token) {
+  token = String(token || '');
+  if (token.length < 20) return false;
+  const llave = 'org_' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, token));
+  const cache = CacheService.getScriptCache();
+  if (cache.get(llave) === '1') return true;
+  const r = UrlFetchApp.fetch('https://api.github.com/repos/' + REPO, {headers: {Authorization: 'Bearer ' + token, 'User-Agent': 'rifa'}, muteHttpExceptions: true});
+  if (r.getResponseCode() !== 200) return false;
+  const j = JSON.parse(r.getContentText());
+  const ok = !!(j.permissions && j.permissions.push);
+  if (ok) cache.put(llave, '1', 21600);
+  return ok;
+}
+
+function listaPrivada() {
+  const datos = hojaBoletos().getRange(2, 1, TOTAL, 7).getValues(), out = {};
+  datos.forEach(f => {
+    if (f[COL.estado - 1] === 'libre' && !f[COL.nombre - 1]) return;
+    const fecha = v => v instanceof Date ? v.toISOString() : '';
+    out[Number(f[COL.num - 1])] = {estado: f[COL.estado - 1], nombre: f[COL.nombre - 1], telefono: String(f[COL.tel - 1]),
+      apartado: fecha(f[COL.apartado - 1]), vence: fecha(f[COL.vence - 1]), pagado: fecha(f[COL.pagado - 1])};
+  });
+  return out;
+}
+
+function admin(p) {
+  if (!esOrganizador(p.token)) return json({ok: false, error: 'clave'});
+  if (p.accion === 'admin_lista') return json({ok: true, boletos: estadoPublico(), privados: listaPrivada()});
+  const n = Number(p.numero), estado = String(p.estado || '');
+  if (!Number.isInteger(n) || n < 0 || n >= TOTAL || ['libre', 'apartado', 'pagado'].indexOf(estado) < 0) return json({ok: false, error: 'datos'});
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return json({ok: false, error: 'ocupado'});
+  try {
+    const sh = hojaBoletos(), fila = n + 2, ahora = new Date();
+    const f = sh.getRange(fila, 1, 1, 7).getValues()[0];
+    const nombre = String(p.nombre || '').trim().slice(0, 60);
+    const tel = String(p.telefono || '').replace(/\D/g, '').slice(-13);
+    if (estado === 'libre') {
+      if (f[COL.nombre - 1] || f[COL.tel - 1]) guardarHistorial(f, 'Liberado desde la página (antes: ' + f[COL.estado - 1] + ')');
+      sh.getRange(fila, COL.estado).setValue('libre');
+      sh.getRange(fila, COL.nombre, 1, 5).clearContent();
+    } else {
+      const antes = f[COL.estado - 1];
+      let ap = f[COL.apartado - 1], ve = f[COL.vence - 1], pa = f[COL.pagado - 1];
+      if (estado === 'apartado' && antes !== 'apartado') { ap = ahora; ve = new Date(ahora.getTime() + HORAS * 3600e3); pa = ''; }
+      if (estado === 'pagado' && antes !== 'pagado') { pa = ahora; if (!ap) ap = ahora; }
+      sh.getRange(fila, COL.estado, 1, 6).setValues([[estado, nombre, tel, ap, ve, pa]]);
+    }
+    return json({ok: true, boletos: estadoPublico(), privados: listaPrivada()});
   } finally {
     lock.releaseLock();
   }

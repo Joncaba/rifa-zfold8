@@ -191,11 +191,11 @@ footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}
   <form method="dialog" id="dform">
     <h2 id="dtitle" style="font-size:26px">Boleto</h2>
     <label for="dnombre">Nombre<input id="dnombre"></label>
-    <label for="dtel" style="margin-top:10px">Teléfono del comprador (no se guarda)<input id="dtel" inputmode="tel" placeholder="10 dígitos"></label>
+    <label for="dtel" style="margin-top:10px">Teléfono del comprador<input id="dtel" inputmode="tel" placeholder="10 dígitos"></label>
     <p class="note" style="margin:12px 0 6px">Estado</p>
     <div class="seg" id="dseg"><button type="button" class="btn alt" data-e="">Libre</button><button type="button" class="btn alt" data-e="ap">Apartado</button><button type="button" class="btn alt" data-e="pa">Pagado</button></div>
     <div class="row" style="margin-top:16px;justify-content:flex-end"><button class="btn alt" value="cancel">Cancelar</button><button class="btn" id="dok" value="ok">Guardar</button></div>
-    <p class="note">Al guardar como Pagado con su teléfono escrito, se abre WhatsApp con la confirmación de pago lista; solo toca Enviar. El teléfono no queda guardado en la página: lo tienes en el mensaje que te mandó el comprador.</p>
+    <p class="note">Al guardar como Pagado con su teléfono escrito, se abre WhatsApp con la confirmación de pago lista; solo toca Enviar. El teléfono nunca aparece en la página pública.</p>
     <p class="note" id="dstatus"></p>
   </form>
 </dialog>
@@ -290,7 +290,7 @@ function renderAll() { renderTop(); renderBoard(); renderGal(); renderSpecs(); i
 $('#board').addEventListener('click', e => {
   const t = e.target.closest('.t'); if (!t) return;
   const n = +t.dataset.n;
-  if (owner) { if (S.apiRifa) toast('Los boletos se cambian en tu hoja de Google, en la columna Estado.'); else openDlg(n); return; }
+  if (owner) { openDlg(n); return; }
   if (S.boletos[n] && S.boletos[n].e) return;
   sel.has(n) ? sel.delete(n) : sel.add(n);
   renderBoard();
@@ -404,9 +404,19 @@ $('#dlg').addEventListener('close', async () => {
   if (curE === 'pa' && prevE !== 'pa' && waDigits(tel)) {
     const a = document.createElement('a'); a.href = waPagado(n, nombre, tel); a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
   }
+  if (S.apiRifa) { adminApi({accion: 'admin_cambiar', numero: n, estado: {'': 'libre', ap: 'apartado', pa: 'pagado'}[curE], nombre, telefono: tel}, 'Guardado en tu hoja.'); return; }
   if (curE) S.boletos[n] = {e: curE, n: corto(nombre)}; else delete S.boletos[n];
   renderAll(); save($('#cstatus'));
 });
+async function adminApi(body, okMsg) {
+  if (okMsg) toast('Guardando…');
+  try {
+    const r = await fetch(S.apiRifa, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({...body, token: TOKEN})});
+    const j = await r.json();
+    if (j.ok) { S.boletos = j.boletos; priv = j.privados || {}; renderAll(); if (okMsg) toast(okMsg); return; }
+    toast(j.error === 'accion' ? 'Falta actualizar el script de Google con el código nuevo (Code.gs) para cambiar boletos desde aquí.' : j.error === 'clave' ? 'El script no reconoció tu clave de GitHub.' : 'No se pudo guardar en la hoja. Inténtalo de nuevo.', true);
+  } catch (e) { toast('No se pudo conectar con la hoja. Inténtalo de nuevo.', true); }
+}
 function waDigits(t) { let d = String(t || '').replace(/\D/g, ''); if (d.length === 10) d = '52' + d; return d.length >= 11 ? d : ''; }
 function waPagado(n, nombre, tel) {
   const nom = String(nombre || '').trim().split(/\s+/)[0];
@@ -416,7 +426,9 @@ function waPagado(n, nombre, tel) {
 function renderOwner() {
   const rows = Object.keys(S.boletos).map(Number).sort((a, b) => a - b).map(n => {
     const b = S.boletos[n], p = priv[n] || {};
-    return `<tr><td>${pad(n)} · ${b.e === 'pa' ? 'Pagado' : 'Apartado'}</td><td>${esc(b.n)}</td></tr>`;
+    const tel = p.telefono ? `<a href="${esc(b.e === 'pa' ? waPagado(n, p.nombre, p.telefono) : 'https://wa.me/' + waDigits(p.telefono))}" target="_blank" rel="noopener">${esc(p.telefono)}</a>` : '';
+    const vence = b.e === 'ap' && b.v ? 'vence ' + new Date(b.v).toLocaleString('es-MX', {weekday: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
+    return `<tr><td>${pad(n)} · ${b.e === 'pa' ? 'Pagado' : 'Apartado'}</td><td>${esc(p.nombre || b.n)}</td><td>${tel}</td><td>${esc(vence)}</td></tr>`;
   });
   $('#buyers').innerHTML = rows.join('') || '<tr><td colspan="2">Todavía no hay boletos apartados.</td></tr>';
 }
@@ -460,6 +472,7 @@ async function cargar() {
 }
 async function cargarBoletos() {
   if (!S.apiRifa) return;
+  if (owner) { adminApi({accion: 'admin_lista'}); return; }
   try { const r = await fetch(S.apiRifa, {cache: 'no-store'}); const j = await r.json(); if (j.ok) { S.boletos = j.boletos; renderAll(); } } catch (e) {}
 }
 async function entrar() {
@@ -475,7 +488,7 @@ window.addEventListener('hashchange', () => { if (location.hash === '#admin') pe
 function modoAdmin() {
   owner = true; document.body.classList.add('owner'); sel.clear(); $('#login').hidden = true;
   $('#boardhint').textContent = 'Modo organizador: toca un boleto para apartarlo, marcarlo pagado o liberarlo.';
-  fillCfg(); renderAll();
+  fillCfg(); renderAll(); cargarBoletos();
 }
 $('#lform').addEventListener('submit', async e => {
   e.preventDefault(); TOKEN = $('#ltoken').value.trim(); $('#lstatus').textContent = 'Revisando…';
