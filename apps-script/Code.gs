@@ -1,0 +1,130 @@
+/**
+ * Rifa Galaxy Z Fold 8 — base de datos en Google Sheets.
+ *
+ * Instalación (una sola vez):
+ * 1. Crea una hoja de cálculo nueva en Google Sheets.
+ * 2. Menú Extensiones > Apps Script. Borra lo que haya y pega este archivo completo. Guarda.
+ * 3. Arriba elige la función "configurar" y toca Ejecutar. Acepta los permisos.
+ * 4. Implementar > Nueva implementación > tipo "Aplicación web".
+ *    Ejecutar como: Yo. Quién tiene acceso: Cualquier usuario. Implementar.
+ * 5. Copia la URL de la aplicación web (termina en /exec) y pásasela a Claude.
+ *
+ * Para marcar un boleto como pagado o liberarlo, cambia la columna "Estado" en la hoja.
+ */
+
+const HOJA = 'Boletos';
+const TOTAL = 100;
+const HORAS = 24;
+const PRECIO = 300;
+const PAGINA = 'https://joncaba.github.io/rifa-zfold8/';
+const COL = {num: 1, estado: 2, nombre: 3, tel: 4, apartado: 5, vence: 6, pagado: 7, wa: 8};
+
+function configurar() {
+  const ss = SpreadsheetApp.getActive();
+  ss.setSpreadsheetTimeZone('America/Mexico_City');
+  const sh = ss.getSheetByName(HOJA) || ss.insertSheet(HOJA, 0);
+  sh.clear();
+  sh.getRange(1, 1, 1, 8).setValues([['Número', 'Estado', 'Nombre', 'Teléfono', 'Apartado el', 'Vence', 'Pagado el', 'WhatsApp']])
+    .setFontWeight('bold').setBackground('#16171a').setFontColor('#ffffff');
+  const filas = [];
+  for (let n = 0; n < TOTAL; n++) filas.push([String(n).padStart(2, '0'), 'libre', '', '', '', '', '', '']);
+  sh.getRange(2, COL.num, TOTAL, 1).setNumberFormat('@');
+  sh.getRange(2, COL.tel, TOTAL, 1).setNumberFormat('@');
+  sh.getRange(2, 1, TOTAL, 8).setValues(filas);
+  const formulas = [];
+  for (let r = 2; r < TOTAL + 2; r++) {
+    formulas.push(['=IF(D' + r + '="","",HYPERLINK("https://wa.me/52"&RIGHT(REGEXREPLACE(D' + r + ',"\\D",""),10)&"?text="&ENCODEURL(' +
+      'IF(B' + r + '="pagado","Hola "&C' + r + '&", recibí tu pago de $' + PRECIO + ' del boleto "&A' + r + '&" de la rifa del Galaxy Z Fold 8. ¡Gracias y mucha suerte! ' + PAGINA + '",' +
+      '"Hola "&C' + r + '&", te recuerdo que tu boleto "&A' + r + '&" de la rifa del Galaxy Z Fold 8 está apartado hasta el "&TEXT(F' + r + ',"dd/mm hh:mm")&". Son $' + PRECIO + ' en efectivo. Si no se paga antes, se libera.")),' +
+      'IF(B' + r + '="pagado","Enviar confirmación","Enviar recordatorio")))']);
+  }
+  sh.getRange(2, COL.wa, TOTAL, 1).setFormulas(formulas);
+  sh.getRange(2, COL.apartado, TOTAL, 3).setNumberFormat('dd/mm/yyyy hh:mm');
+  sh.getRange(2, COL.estado, TOTAL, 1).setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(['libre', 'apartado', 'pagado'], true).build());
+  const rango = sh.getRange(2, 1, TOTAL, 8);
+  sh.setConditionalFormatRules([
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$B2="pagado"').setBackground('#d7f5e3').setRanges([rango]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$B2="apartado"').setBackground('#fff1c2').setRanges([rango]).build(),
+  ]);
+  sh.setFrozenRows(1);
+  sh.setColumnWidths(1, 8, 130);
+  ScriptApp.getProjectTriggers().forEach(t => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('liberarVencidos').timeBased().everyHours(1).create();
+}
+
+/** Cuando cambias el Estado a mano en la hoja, llena o limpia las fechas. */
+function onEdit(e) {
+  const r = e.range, sh = r.getSheet();
+  if (sh.getName() !== HOJA || r.getColumn() !== COL.estado || r.getRow() < 2 || r.getNumRows() !== 1) return;
+  const fila = r.getRow(), v = String(e.value || '').toLowerCase(), ahora = new Date();
+  if (v === 'pagado') sh.getRange(fila, COL.pagado).setValue(ahora);
+  else if (v === 'apartado') {
+    sh.getRange(fila, COL.apartado, 1, 3).setValues([[ahora, new Date(ahora.getTime() + HORAS * 3600e3), '']]);
+  } else if (v === 'libre') sh.getRange(fila, COL.nombre, 1, 5).clearContent();
+}
+
+function liberarVencidos() {
+  const sh = SpreadsheetApp.getActive().getSheetByName(HOJA);
+  const datos = sh.getRange(2, 1, TOTAL, 7).getValues(), ahora = Date.now();
+  datos.forEach((f, i) => {
+    const vence = f[COL.vence - 1];
+    if (f[COL.estado - 1] === 'apartado' && vence instanceof Date && vence.getTime() < ahora) {
+      sh.getRange(i + 2, COL.estado).setValue('libre');
+      sh.getRange(i + 2, COL.nombre, 1, 5).clearContent();
+    }
+  });
+}
+
+function corto(n) {
+  const p = String(n || '').trim().split(/\s+/);
+  return p.length > 1 && p[1] ? p[0] + ' ' + p[1][0].toUpperCase() + '.' : (p[0] || '');
+}
+
+function estadoPublico() {
+  const datos = SpreadsheetApp.getActive().getSheetByName(HOJA).getRange(2, 1, TOTAL, 6).getValues();
+  const boletos = {};
+  datos.forEach(f => {
+    const e = f[COL.estado - 1];
+    if (e === 'apartado' || e === 'pagado') {
+      const b = {e: e === 'pagado' ? 'pa' : 'ap', n: corto(f[COL.nombre - 1])};
+      if (e === 'apartado' && f[COL.vence - 1] instanceof Date) b.v = f[COL.vence - 1].toISOString();
+      boletos[Number(f[COL.num - 1])] = b;
+    }
+  });
+  return boletos;
+}
+
+function json(o) {
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  const lock = LockService.getScriptLock();
+  if (lock.tryLock(10000)) { try { liberarVencidos(); } finally { lock.releaseLock(); } }
+  return json({ok: true, horas: HORAS, boletos: estadoPublico()});
+}
+
+function doPost(e) {
+  let p;
+  try { p = JSON.parse(e.postData.contents); } catch (err) { return json({ok: false, error: 'datos'}); }
+  if (p.accion !== 'apartar') return json({ok: false, error: 'accion'});
+  const nombre = String(p.nombre || '').trim().slice(0, 60);
+  const tel = String(p.telefono || '').replace(/\D/g, '').slice(-13);
+  const nums = [...new Set((p.numeros || []).map(Number))].filter(n => Number.isInteger(n) && n >= 0 && n < TOTAL);
+  if (!nombre || tel.length < 10 || !nums.length || nums.length > 20) return json({ok: false, error: 'datos'});
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) return json({ok: false, error: 'ocupado'});
+  try {
+    liberarVencidos();
+    const sh = SpreadsheetApp.getActive().getSheetByName(HOJA);
+    const estados = sh.getRange(2, COL.estado, TOTAL, 1).getValues();
+    const ocupados = nums.filter(n => estados[n][0] !== 'libre');
+    if (ocupados.length) return json({ok: false, error: 'ocupados', ocupados, boletos: estadoPublico()});
+    const ahora = new Date(), vence = new Date(ahora.getTime() + HORAS * 3600e3);
+    nums.forEach(n => sh.getRange(n + 2, COL.estado, 1, 6).setValues([['apartado', nombre, tel, ahora, vence, '']]));
+    return json({ok: true, vence: vence.toISOString(), boletos: estadoPublico()});
+  } finally {
+    lock.releaseLock();
+  }
+}
